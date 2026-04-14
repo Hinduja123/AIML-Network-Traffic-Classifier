@@ -7,7 +7,7 @@ import os
 os.makedirs("model", exist_ok=True)
 
 # Load dataset
-df = pd.read_csv("data/dataset.csv")
+df = pd.read_csv("dataset.csv")
 
 print("Dataset preview:")
 print(df.head())

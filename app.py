@@ -1,35 +1,30 @@
 import streamlit as st
-import pandas as pd
 import joblib
-import os
+import pandas as pd
+from feature_extraction import extract_features
 
 st.set_page_config(page_title="AI Network Traffic Classifier", layout="wide")
 
 st.title("AI Network Traffic Classifier")
 
-# Ensure model is created if not present
-if not os.path.exists("model/model.pkl"):
-    import train_model  
-
-# Load model
-model = joblib.load("model/model.pkl")
-
-# File uploader 
-uploaded_file = st.file_uploader("Upload CSV file", type=["csv"])
+uploaded_file = st.file_uploader("Upload a PCAP file", type=["pcap"])
 
 if uploaded_file:
-    df = pd.read_csv(uploaded_file)
+    with open("temp.pcap", "wb") as f:
+        f.write(uploaded_file.read())
 
-    st.subheader("Uploaded Data")
-    st.dataframe(df)
+    st.info("Processing packets...")
 
-    try:
-        # Convert protocol column
-        df['protocol'] = df['protocol'].map({'TCP': 0, 'UDP': 1})
+    # Load model
+    model = joblib.load("model/model.pkl")
 
-        X = df[['protocol', 'length', 'is_encrypted']]
+    # Extract features
+    data = extract_features("temp.pcap")
 
-        predictions = model.predict(X)
+    if data:
+        df = pd.DataFrame(data, columns=['protocol', 'length', 'is_encrypted'])
+
+        predictions = model.predict(df)
 
         df['Prediction'] = predictions
         df['Prediction'] = df['Prediction'].map({
@@ -37,11 +32,15 @@ if uploaded_file:
             1: "Suspicious"
         })
 
-        st.subheader("Results")
+        st.success("Analysis Complete")
+
+        # Show results
+        st.subheader("Packet Analysis")
         st.dataframe(df)
 
+        # Summary
         st.subheader("Summary")
         st.bar_chart(df['Prediction'].value_counts())
 
-    except Exception as e:
-        st.error(f"Error processing file: {e}")
+    else:
+        st.error("No valid packets found.")
